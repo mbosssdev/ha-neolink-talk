@@ -153,8 +153,47 @@ class Handler(BaseHTTPRequestHandler):
         log(fmt % args)
 
 
+def event_listener() -> None:
+    """Hoert auf das HA-Event `neolink_talk`, damit Skripte ohne rest_command/YAML sprechen koennen.
+
+    Beispiel in einem Skript:
+      - event: neolink_talk
+        event_data: {message: "Hallo"}          # oder {url: "/local/gong_start.mp3"}
+    """
+    import time
+
+    import websocket  # python3-websocket
+
+    while True:
+        try:
+            ws = websocket.create_connection("ws://supervisor/core/websocket", timeout=60)
+            json.loads(ws.recv())  # auth_required
+            ws.send(json.dumps({"type": "auth", "access_token": TOKEN}))
+            if json.loads(ws.recv()).get("type") != "auth_ok":
+                raise RuntimeError("Anmeldung bei Home Assistant fehlgeschlagen")
+            ws.send(json.dumps({"id": 1, "type": "subscribe_events", "event_type": "neolink_talk"}))
+            ws.settimeout(None)
+            log("Warte auf Home-Assistant-Events 'neolink_talk'")
+            while True:
+                msg = json.loads(ws.recv())
+                if msg.get("type") != "event":
+                    continue
+                job = dict(msg["event"].get("data") or {})
+                if not job.get("message") and not job.get("url"):
+                    log("Event ohne 'message' oder 'url' ignoriert")
+                    continue
+                try:
+                    jobs.put_nowait(job)
+                except queue.Full:
+                    log("Warteschlange voll, Event verworfen")
+        except Exception as err:  # noqa: BLE001
+            log(f"Event-Verbindung getrennt ({err}), neuer Versuch in 10 s")
+            time.sleep(10)
+
+
 if __name__ == "__main__":
     threading.Thread(target=worker, daemon=True).start()
+    threading.Thread(target=event_listener, daemon=True).start()
     port = int(OPTS.get("port", 8099))
     log(f"Gestartet auf Port {port}, Kameras: {cameras()}, neolink: {NEOLINK}")
     # Nur lokal erreichbar: HA laeuft auf demselben Pi, das restliche Netzwerk kommt nicht ran.

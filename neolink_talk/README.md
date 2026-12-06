@@ -16,7 +16,16 @@ Nutzt dafür `neolink talk` und die Kamera-Daten aus deinem bestehenden Neolink-
 
 ## Benutzung aus Home Assistant
 
-Der Dienst läuft nur lokal auf dem Pi unter `http://127.0.0.1:8099`.
+Am einfachsten über ein Event, das geht direkt aus jedem Skript und jeder Automation, ohne YAML-Konfiguration:
+
+```yaml
+- event: neolink_talk
+  event_data:
+    message: "Hallo, hier spricht die Kamera."   # oder: url: "/local/gong_start.mp3"
+    volume: 1.0                                  # optional
+```
+
+Zusätzlich läuft lokal auf dem Pi ein kleiner Webdienst unter `http://127.0.0.1:8099`.
 
 - `POST /say` mit `{"message": "Hallo"}` spricht einen Text (TTS-Engine aus den Optionen)
 - `POST /play` mit `{"url": "/local/gong_start.mp3"}` spielt eine Datei

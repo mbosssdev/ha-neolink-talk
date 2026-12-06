@@ -1,5 +1,5 @@
 name: "Neolink Talk"
-version: "0.1.0"
+version: "0.1.1"
 slug: "neolink_talk"
 description: "Spielt Text-to-Speech und Audio-Dateien ueber den Lautsprecher einer Reolink-Kamera ab (ueber Neolink talk)."
 arch:
@@ -14,7 +14,7 @@ map:
   - all_addon_configs:ro
 options:
   camera: ""
-  neolink_config: "/all_addon_configs/a14d3924_neolink/neolink.toml"
+  neolink_config: "/addon_configs/a14d3924_neolink/neolink.toml"
   volume: 1.0
   tts_engine: "tts.google_ubersetzer_de_at_google_translate_de_at"
   port: 8099
