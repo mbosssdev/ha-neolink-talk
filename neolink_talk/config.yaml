@@ -1,0 +1,28 @@
+name: "Neolink Talk"
+version: "0.1.0"
+slug: "neolink_talk"
+description: "Spielt Text-to-Speech und Audio-Dateien ueber den Lautsprecher einer Reolink-Kamera ab (ueber Neolink talk)."
+arch:
+  - aarch64
+  - amd64
+startup: application
+boot: auto
+init: false
+host_network: true
+homeassistant_api: true
+map:
+  - all_addon_configs:ro
+options:
+  camera: ""
+  neolink_config: "/all_addon_configs/a14d3924_neolink/neolink.toml"
+  volume: 1.0
+  tts_engine: "tts.google_ubersetzer_de_at_google_translate_de_at"
+  port: 8099
+  lead_silence_ms: 500
+schema:
+  camera: str
+  neolink_config: str
+  volume: float(0,4)
+  tts_engine: str
+  port: port
+  lead_silence_ms: int(0,5000)

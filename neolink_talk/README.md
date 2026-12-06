@@ -1,0 +1,31 @@
+# Neolink Talk
+
+Spielt Text-to-Speech und Audio-Dateien über den Lautsprecher einer Reolink-Kamera ab.
+Nutzt dafür `neolink talk` und die Kamera-Daten aus deinem bestehenden Neolink-Add-on
+(`/addon_configs/a14d3924_neolink/neolink.toml`), du musst also nichts doppelt eintragen.
+
+## Installation
+
+1. Den Ordner `neolink_talk` (mit `config.yaml`, `Dockerfile`, `server.py`) nach `/addons/neolink_talk/`
+   auf deinen Home-Assistant-Pi kopieren, z. B. über das Samba- oder SSH-Add-on.
+2. Einstellungen → Add-ons/Apps → Store → oben rechts ⋮ → „Nach Updates suchen“.
+3. Unter „Lokale Apps“ erscheint **Neolink Talk** → Installieren. Der erste Build dauert auf dem Pi einige Minuten.
+4. Im Reiter „Konfiguration“ bei `camera` den Namen der Kamera aus deiner `neolink.toml` eintragen
+   (leer lassen = erste Kamera in der Datei).
+5. Starten und das Log prüfen. Dort steht, welche Kameras gefunden wurden.
+
+## Benutzung aus Home Assistant
+
+Der Dienst läuft nur lokal auf dem Pi unter `http://127.0.0.1:8099`.
+
+- `POST /say` mit `{"message": "Hallo"}` spricht einen Text (TTS-Engine aus den Optionen)
+- `POST /play` mit `{"url": "/local/gong_start.mp3"}` spielt eine Datei
+- `GET /` zeigt Status, gefundene Kameras und das letzte Ergebnis
+
+Optional in jedem Aufruf: `"camera"`, `"volume"` (0–4, Standard 1.0), bei `/say` auch `"engine"`.
+
+## Hinweise
+
+- Neolink selbst wird nicht mehr weiterentwickelt. Wenn eine Kamera-Firmware etwas ändert, kann es aufhören zu funktionieren.
+- Akku-Kameras müssen erst aufwachen, die Durchsage kann deshalb ein paar Sekunden verzögert kommen.
+- `lead_silence_ms` setzt Stille vor den Ton, damit der Anfang nicht verschluckt wird.
