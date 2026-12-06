@@ -33,6 +33,13 @@ Zusätzlich läuft lokal auf dem Pi ein kleiner Webdienst unter `http://127.0.0.
 
 Optional in jedem Aufruf: `"camera"`, `"volume"` (0–4, Standard 1.0), bei `/say` auch `"engine"`.
 
+## Eigener Neolink-Build
+
+Ab Version 0.2.0 baut das Add-on Neolink beim Installieren selbst und spielt dabei
+`talk-multi-stream-mode.patch` ein. Neuere Reolink-Firmware (z. B. E1 Zoom v3.2) meldet bei
+`TalkAbility` mehrere `audioStreamMode`-Einträge, und das unveränderte Neolink bricht dann mit
+„does not support talk“ ab. Der Build dauert auf einem Raspberry Pi 5 etwa 20–40 Minuten.
+
 ## Hinweise
 
 - Neolink selbst wird nicht mehr weiterentwickelt. Wenn eine Kamera-Firmware etwas ändert, kann es aufhören zu funktionieren.

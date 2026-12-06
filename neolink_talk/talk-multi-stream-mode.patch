@@ -1,0 +1,84 @@
+diff --git a/crates/core/src/bc/xml.rs b/crates/core/src/bc/xml.rs
+index 16048f5..afd4156 100644
+--- a/crates/core/src/bc/xml.rs
++++ b/crates/core/src/bc/xml.rs
+@@ -603,9 +603,12 @@ pub struct DuplexList {
+ /// audioStreamModeList xml
+ #[derive(PartialEq, Eq, Default, Debug, Deserialize, Serialize)]
+ pub struct AudioStreamModeList {
+-    /// The supported audio stream mode
+-    #[serde(rename = "audioStreamMode")]
+-    pub audio_stream_mode: String,
++    /// The supported audio stream modes
++    ///
++    /// Newer firmware (e.g. E1 Zoom v3.2) lists more than one mode here,
++    /// e.g. `followVideoStream` and `mixAudioStream`, so this must be a list.
++    #[serde(default, rename = "audioStreamMode")]
++    pub audio_stream_mode: Vec<String>,
+ }
+ 
+ /// audioConfigList xml
+@@ -1964,3 +1967,40 @@ fn test_empty_floodlight_status_list() {
+         _ => panic!(),
+     }
+ }
++
++#[test]
++fn test_talk_ability_multiple_stream_modes() {
++    // Sent by a Reolink E1 Zoom (E321) with firmware v3.2.0.4858
++    let sample = indoc!(
++        r#"
++        <?xml version="1.0" encoding="UTF-8" ?>
++        <body>
++        <TalkAbility version="1.1">
++        <duplexList>
++        <duplex>FDX</duplex>
++        </duplexList>
++        <audioStreamModeList>
++        <audioStreamMode>followVideoStream</audioStreamMode>
++        <audioStreamMode>mixAudioStream</audioStreamMode>
++        </audioStreamModeList>
++        <audioConfigList>
++        <audioConfig>
++        <priority>0</priority>
++        <audioType>adpcm</audioType>
++        <sampleRate>16000</sampleRate>
++        <samplePrecision>16</samplePrecision>
++        <lengthPerEncoder>1024</lengthPerEncoder>
++        <soundTrack>mono</soundTrack>
++        </audioConfig>
++        </audioConfigList>
++        </TalkAbility>
++        </body>"#
++    );
++    let b = BcXml::try_parse(sample.as_bytes()).unwrap();
++    let talk = b.talk_ability.unwrap();
++    assert_eq!(
++        talk.audio_stream_mode_list[0].audio_stream_mode,
++        vec!["followVideoStream".to_string(), "mixAudioStream".to_string()]
++    );
++    assert_eq!(talk.audio_config_list[0].audio_config.sample_rate, 16000);
++}
+diff --git a/src/talk/mod.rs b/src/talk/mod.rs
+index 2342188..4aedc22 100644
+--- a/src/talk/mod.rs
++++ b/src/talk/mod.rs
+@@ -52,9 +52,15 @@ pub(crate) async fn main(opt: Opt, reactor: NeoReactor) -> Result<()> {
+     let talk_config = TalkConfig {
+         channel_id: config.channel_id,
+         duplex: talk_ability.duplex_list[config_id].duplex.clone(),
+-        audio_stream_mode: talk_ability.audio_stream_mode_list[config_id]
+-            .audio_stream_mode
+-            .clone(),
++        audio_stream_mode: {
++            let modes = &talk_ability.audio_stream_mode_list[config_id].audio_stream_mode;
++            modes
++                .iter()
++                .find(|m| m.as_str() == "followVideoStream")
++                .or_else(|| modes.first())
++                .cloned()
++                .unwrap_or_else(|| "followVideoStream".to_string())
++        },
+         audio_config: talk_ability.audio_config_list[config_id]
+             .audio_config
+             .clone(),

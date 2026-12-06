@@ -1,5 +1,5 @@
 name: "Neolink Talk"
-version: "0.1.1"
+version: "0.2.0"
 slug: "neolink_talk"
 description: "Spielt Text-to-Speech und Audio-Dateien ueber den Lautsprecher einer Reolink-Kamera ab (ueber Neolink talk)."
 arch:
