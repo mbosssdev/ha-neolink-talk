@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import threading
 import tomllib
+import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -62,6 +63,14 @@ def fetch_audio(job: dict) -> bytes:
         answer = json.loads(ha_request("/api/tts_get_url", {"engine_id": engine, "message": job["message"]}))
         return ha_request(answer["path"])
     url = job["url"]
+    # /local/... und /media/local/... direkt aus den Ordnern lesen: der Supervisor-Proxy laesst nur /api/... durch
+    for prefix, folder in (("/local/", "/homeassistant/www"), ("/media/local/", "/media")):
+        if url.startswith(prefix):
+            path = os.path.realpath(os.path.join(folder, urllib.parse.unquote(url[len(prefix):])))
+            if not path.startswith(folder + os.sep):
+                raise RuntimeError(f"Ungueltiger Pfad: {url}")
+            with open(path, "rb") as fh:
+                return fh.read()
     if url.startswith("/"):
         return ha_request(url)
     with urllib.request.urlopen(url, timeout=30) as resp:

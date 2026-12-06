@@ -1,5 +1,5 @@
 name: "Neolink Talk"
-version: "0.2.0"
+version: "0.2.1"
 slug: "neolink_talk"
 description: "Spielt Text-to-Speech und Audio-Dateien ueber den Lautsprecher einer Reolink-Kamera ab (ueber Neolink talk)."
 arch:
@@ -12,6 +12,8 @@ host_network: true
 homeassistant_api: true
 map:
   - all_addon_configs:ro
+  - homeassistant_config:ro
+  - media:ro
 options:
   camera: ""
   neolink_config: "/addon_configs/a14d3924_neolink/neolink.toml"
