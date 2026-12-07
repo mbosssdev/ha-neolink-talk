@@ -104,15 +104,15 @@ async function loadTargets() {
   try {
     const res = await fetch("config");
     const cfg = await res.json();
-    const saved = load("ptt_targets", null);
+    const saved = load("ptt_targets_v2", null);
     targetsEl.innerHTML = "";
     for (const t of cfg.targets) {
       const chip = document.createElement("button");
       chip.type = "button"; chip.className = "chip"; chip.dataset.id = t.id; chip.textContent = t.name;
-      chip.setAttribute("aria-pressed", saved ? String(saved.includes(t.id)) : "true");
+      chip.setAttribute("aria-pressed", String(saved ? saved.includes(t.id) : !!t.default));
       chip.addEventListener("click", () => {
         chip.setAttribute("aria-pressed", chip.getAttribute("aria-pressed") === "true" ? "false" : "true");
-        store("ptt_targets", selectedTargets());
+        store("ptt_targets_v2", selectedTargets());
       });
       targetsEl.appendChild(chip);
     }

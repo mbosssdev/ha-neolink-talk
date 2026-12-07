@@ -1,5 +1,5 @@
 name: "Neolink Talk"
-version: "0.3.0"
+version: "0.3.1"
 slug: "neolink_talk"
 description: "Durchsage per Knopfdruck auf alle Lautsprecher und TTS/Audio ueber den Lautsprecher einer Reolink-Kamera (Neolink talk)."
 arch:
@@ -30,6 +30,8 @@ options:
     - media_player.intercom
     - media_player.tapo_c200_lautsprecher
   ptt_reolink: true
+  ptt_default:
+    - media_player.intercom
 schema:
   camera: str
   neolink_config: str
@@ -40,3 +42,5 @@ schema:
   ptt_players:
     - str
   ptt_reolink: bool
+  ptt_default:
+    - str

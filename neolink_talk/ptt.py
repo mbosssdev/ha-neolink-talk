@@ -45,6 +45,9 @@ class PushToTalk:
             result.append({"id": entity_id, "name": name, "mass": is_mass})
         if self.opts.get("ptt_reolink", True):
             result.append({"id": "reolink", "name": "Reolink (Neolink)", "mass": False})
+        defaults = self.opts.get("ptt_default", ["media_player.intercom"])
+        for target in result:
+            target["default"] = target["id"] in defaults
         return result
 
     # ---------- Audio bauen ----------

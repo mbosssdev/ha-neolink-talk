@@ -42,6 +42,7 @@ und auf allen gewählten Lautsprechern abgespielt.
 
 - `ptt_players`: Media-Player aus Home Assistant (Music-Assistant-Player bekommen die Datei als Durchsage)
 - `ptt_reolink`: die Reolink-Kamera über Neolink mit anbieten
+- `ptt_default`: welche Lautsprecher beim ersten Öffnen ausgewählt sind (`reolink` für die Kamera)
 - Das Mikrofon funktioniert im Browser nur über HTTPS (z. B. Cloudflare-Adresse oder die HA-App).
 
 ## Eigener Neolink-Build
