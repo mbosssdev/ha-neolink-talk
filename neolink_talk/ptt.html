@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Durchsage</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --card: #ffffff; --text: #1c1f24; --muted: #6b7280;
+    --accent: #2f6fde; --accent-soft: #e3ecfc; --rec: #d93a3a; --ok: #1f8a4c; --border: #dde1e7;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111317; --card: #1b1e24; --text: #e8eaed; --muted: #9aa0a8;
+      --accent: #6b9cf2; --accent-soft: #23304a; --rec: #f06060; --ok: #4cc27f; --border: #2c3038;
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg); color: var(--text);
+    font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: flex; justify-content: center;
+  }
+  main { width: 100%; max-width: 440px; padding: 24px 20px 32px; display: flex; flex-direction: column; gap: 22px; }
+  h1 { font-size: 22px; margin: 0; font-weight: 650; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; }
+  .label { font-size: 13px; color: var(--muted); margin-bottom: 10px; text-transform: uppercase; letter-spacing: .04em; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    border: 1px solid var(--border); background: transparent; color: var(--text);
+    border-radius: 999px; padding: 8px 14px; font: inherit; cursor: pointer;
+  }
+  .chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .switch { position: relative; width: 48px; height: 28px; flex: none; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider { position: absolute; inset: 0; background: var(--border); border-radius: 999px; transition: .2s; }
+  .slider::before { content: ""; position: absolute; width: 22px; height: 22px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .2s; }
+  .switch input:checked + .slider { background: var(--accent); }
+  .switch input:checked + .slider::before { transform: translateX(20px); }
+  .talk-wrap { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 10px 0 4px; }
+  #talk {
+    width: 190px; height: 190px; border-radius: 50%; border: none; cursor: pointer;
+    background: var(--accent); color: #fff; font: 600 18px/1.3 inherit; font-family: inherit;
+    box-shadow: 0 10px 30px rgba(0,0,0,.18); touch-action: none; user-select: none; -webkit-user-select: none;
+    transition: transform .1s, background .15s;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  }
+  #talk svg { width: 54px; height: 54px; }
+  #talk.rec { background: var(--rec); transform: scale(1.06); animation: pulse 1.2s infinite; }
+  #talk:disabled { opacity: .55; cursor: default; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(217,58,58,.45); } 100% { box-shadow: 0 0 0 26px rgba(217,58,58,0); } }
+  #timer { font-variant-numeric: tabular-nums; font-size: 15px; color: var(--muted); min-height: 21px; }
+  #status { text-align: center; min-height: 22px; color: var(--muted); }
+  #status.ok { color: var(--ok); } #status.err { color: var(--rec); }
+  .hint { font-size: 13px; color: var(--muted); text-align: center; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Durchsage</h1>
+
+  <div class="card">
+    <div class="label">Wo soll es rauskommen?</div>
+    <div class="chips" id="targets"><span class="hint">Lade Lautsprecher …</span></div>
+  </div>
+
+  <div class="card row">
+    <div>Gong vorher und nachher</div>
+    <label class="switch"><input type="checkbox" id="gong" checked><span class="slider"></span></label>
+  </div>
+
+  <div class="talk-wrap">
+    <button id="talk" type="button" aria-label="Gedrückt halten und sprechen">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2Z"/></svg>
+      <span id="talk-label">Gedrückt halten</span>
+    </button>
+    <div id="timer"></div>
+  </div>
+
+  <div id="status"></div>
+  <div class="hint">Knopf gedrückt halten, sprechen, loslassen – dann wird es überall abgespielt.</div>
+</main>
+
+<script>
+const MAX_SECONDS = 60;
+const MIN_MS = 600;
+const talkBtn = document.getElementById("talk");
+const talkLabel = document.getElementById("talk-label");
+const timerEl = document.getElementById("timer");
+const statusEl = document.getElementById("status");
+const targetsEl = document.getElementById("targets");
+const gongEl = document.getElementById("gong");
+
+let stream = null, recorder = null, chunks = [], startedAt = 0, tick = null, holding = false;
+
+function setStatus(text, cls = "") { statusEl.textContent = text; statusEl.className = cls; }
+
+function store(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {} }
+function load(key, fallback) { try { const v = localStorage.getItem(key); return v === null ? fallback : JSON.parse(v); } catch (e) { return fallback; } }
+
+async function loadTargets() {
+  try {
+    const res = await fetch("config");
+    const cfg = await res.json();
+    const saved = load("ptt_targets", null);
+    targetsEl.innerHTML = "";
+    for (const t of cfg.targets) {
+      const chip = document.createElement("button");
+      chip.type = "button"; chip.className = "chip"; chip.dataset.id = t.id; chip.textContent = t.name;
+      chip.setAttribute("aria-pressed", saved ? String(saved.includes(t.id)) : "true");
+      chip.addEventListener("click", () => {
+        chip.setAttribute("aria-pressed", chip.getAttribute("aria-pressed") === "true" ? "false" : "true");
+        store("ptt_targets", selectedTargets());
+      });
+      targetsEl.appendChild(chip);
+    }
+  } catch (e) {
+    targetsEl.innerHTML = '<span class="hint">Lautsprecher konnten nicht geladen werden.</span>';
+  }
+}
+
+function selectedTargets() {
+  return [...targetsEl.querySelectorAll('.chip[aria-pressed="true"]')].map(c => c.dataset.id);
+}
+
+function pickMime() {
+  const types = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
+  return types.find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || "";
+}
+
+async function ensureMic() {
+  if (stream) return true;
+  if (!window.isSecureContext || !navigator.mediaDevices) {
+    setStatus("Mikrofon geht nur über HTTPS (Cloudflare-Adresse oder HA-App).", "err");
+    return false;
+  }
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    return true;
+  } catch (e) {
+    setStatus("Kein Zugriff aufs Mikrofon. Bitte erlauben.", "err");
+    return false;
+  }
+}
+
+async function startTalk(ev) {
+  ev.preventDefault();
+  if (holding || talkBtn.disabled) return;
+  holding = true;
+  if (!selectedTargets().length) { setStatus("Bitte mindestens einen Lautsprecher wählen.", "err"); holding = false; return; }
+  const hadMic = !!stream;
+  if (!(await ensureMic())) { holding = false; return; }
+  if (!holding) {
+    if (!hadMic) setStatus("Mikrofon bereit – jetzt gedrückt halten und sprechen.");
+    return;
+  }
+  chunks = [];
+  const mime = pickMime();
+  recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+  recorder.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  recorder.onstop = sendRecording;
+  recorder.start(250);
+  startedAt = Date.now();
+  talkBtn.classList.add("rec"); talkLabel.textContent = "Sprich jetzt …";
+  setStatus("");
+  if (navigator.vibrate) navigator.vibrate(30);
+  tick = setInterval(() => {
+    const s = (Date.now() - startedAt) / 1000;
+    timerEl.textContent = s.toFixed(1) + " s";
+    if (s >= MAX_SECONDS) stopTalk();
+  }, 100);
+}
+
+function stopTalk(ev) {
+  if (ev) ev.preventDefault();
+  if (!holding) return;
+  holding = false;
+  clearInterval(tick);
+  talkBtn.classList.remove("rec"); talkLabel.textContent = "Gedrückt halten";
+  if (recorder && recorder.state === "recording") recorder.stop();
+}
+
+async function sendRecording() {
+  const duration = Date.now() - startedAt;
+  timerEl.textContent = "";
+  if (duration < MIN_MS) { setStatus("Zu kurz – länger gedrückt halten."); return; }
+  const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
+  talkBtn.disabled = true; talkLabel.textContent = "Sende …";
+  setStatus("Wird gesendet …");
+  try {
+    const params = new URLSearchParams({ targets: selectedTargets().join(","), gong: gongEl.checked ? "1" : "0" });
+    const res = await fetch("talk?" + params, { method: "POST", headers: { "Content-Type": blob.type }, body: blob });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Fehler");
+    setStatus("Läuft auf: " + data.played_on.join(", "), "ok");
+    if (navigator.vibrate) navigator.vibrate([20, 60, 20]);
+  } catch (e) {
+    setStatus("Senden fehlgeschlagen: " + e.message, "err");
+  } finally {
+    talkBtn.disabled = false; talkLabel.textContent = "Gedrückt halten";
+  }
+}
+
+talkBtn.addEventListener("pointerdown", e => { talkBtn.setPointerCapture(e.pointerId); startTalk(e); });
+talkBtn.addEventListener("pointerup", stopTalk);
+talkBtn.addEventListener("pointercancel", stopTalk);
+talkBtn.addEventListener("contextmenu", e => e.preventDefault());
+document.addEventListener("keydown", e => { if (e.code === "Space" && !e.repeat) startTalk(e); });
+document.addEventListener("keyup", e => { if (e.code === "Space") stopTalk(e); });
+
+gongEl.checked = load("ptt_gong", true);
+gongEl.addEventListener("change", () => store("ptt_gong", gongEl.checked));
+loadTargets();
+</script>
+</body>
+</html>

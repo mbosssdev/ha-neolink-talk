@@ -33,6 +33,17 @@ Zusätzlich läuft lokal auf dem Pi ein kleiner Webdienst unter `http://127.0.0.
 
 Optional in jedem Aufruf: `"camera"`, `"volume"` (0–4, Standard 1.0), bei `/say` auch `"engine"`.
 
+## Durchsage per Knopfdruck (ab 0.3.0)
+
+In der Seitenleiste erscheint **„Durchsage“**: Knopf gedrückt halten, sprechen, loslassen.
+Die Aufnahme wird mit Start- und End-Gong (`/config/www/gong_start.mp3` und `gong_schluss.mp3`)
+zu einer Datei zusammengefügt, in `/media/durchsage` gespeichert (die letzten 5 bleiben)
+und auf allen gewählten Lautsprechern abgespielt.
+
+- `ptt_players`: Media-Player aus Home Assistant (Music-Assistant-Player bekommen die Datei als Durchsage)
+- `ptt_reolink`: die Reolink-Kamera über Neolink mit anbieten
+- Das Mikrofon funktioniert im Browser nur über HTTPS (z. B. Cloudflare-Adresse oder die HA-App).
+
 ## Eigener Neolink-Build
 
 Ab Version 0.2.0 baut das Add-on Neolink beim Installieren selbst und spielt dabei

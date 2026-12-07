@@ -58,6 +58,9 @@ def ha_request(path: str, data: dict | None = None) -> bytes:
 
 
 def fetch_audio(job: dict) -> bytes:
+    if job.get("file"):  # nur intern von der Durchsage-Seite gesetzt
+        with open(job["file"], "rb") as fh:
+            return fh.read()
     if job.get("message"):
         engine = job.get("engine") or OPTS["tts_engine"]
         answer = json.loads(ha_request("/api/tts_get_url", {"engine_id": engine, "message": job["message"]}))
@@ -144,7 +147,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             length = int(self.headers.get("Content-Length", 0))
             job = json.loads(self.rfile.read(length) or b"{}")
-        except ValueError:
+            job.pop("file", None)
+        except (ValueError, AttributeError):
             return self._send(400, {"error": "Ungueltiges JSON"})
         if self.path == "/say" and not job.get("message"):
             return self._send(400, {"error": "'message' fehlt"})
@@ -188,6 +192,7 @@ def event_listener() -> None:
                 if msg.get("type") != "event":
                     continue
                 job = dict(msg["event"].get("data") or {})
+                job.pop("file", None)  # Dateipfade nur von der Durchsage-Seite, nicht von aussen
                 if not job.get("message") and not job.get("url"):
                     log("Event ohne 'message' oder 'url' ignoriert")
                     continue
@@ -203,6 +208,10 @@ def event_listener() -> None:
 if __name__ == "__main__":
     threading.Thread(target=worker, daemon=True).start()
     threading.Thread(target=event_listener, daemon=True).start()
+    from ptt import PushToTalk
+
+    ptt = PushToTalk(OPTS, ha_request, jobs, log)
+    threading.Thread(target=ptt.serve, args=(int(OPTS.get("ptt_port", 8098)),), daemon=True).start()
     port = int(OPTS.get("port", 8099))
     log(f"Gestartet auf Port {port}, Kameras: {cameras()}, neolink: {NEOLINK}")
     # Nur lokal erreichbar: HA laeuft auf demselben Pi, das restliche Netzwerk kommt nicht ran.
